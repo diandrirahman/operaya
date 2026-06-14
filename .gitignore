@@ -1,0 +1,94 @@
+# Dependencies and package-manager state
+node_modules/
+.pnpm-store/
+.yarn/
+.npm/
+
+# Environment files and local credentials
+.env
+.env.*
+!.env.example
+!**/.env.example
+.npmrc
+*.local
+*.secret
+*.secrets
+credentials.json
+service-account*.json
+
+# Private keys and certificates
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+
+# Build output, generated code, and coverage
+.next/
+dist/
+build/
+out/
+coverage/
+.nyc_output/
+.turbo/
+*.tsbuildinfo
+
+# Logs, process files, and diagnostics
+*.log
+*.log.*
+*.pid
+*.pid.lock
+pids/
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Runtime data, uploads, and generated artifacts
+artifacts/
+uploads/
+storage/
+tmp/
+temp/
+.cache/
+cache/
+
+# Database dumps and local databases
+dumps/
+backups/
+*.dump
+*.backup
+*.bak
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.db
+
+# Videos, recordings, archives, and other large binary artifacts
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.wmv
+*.m4v
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+
+# Editor and operating-system files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
