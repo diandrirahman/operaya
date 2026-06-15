@@ -51,7 +51,7 @@ pnpm-debug.log*
 # Runtime data, uploads, and generated artifacts
 artifacts/
 uploads/
-storage/
+/storage/
 tmp/
 temp/
 .cache/

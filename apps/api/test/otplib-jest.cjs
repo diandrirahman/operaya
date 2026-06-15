@@ -63,6 +63,9 @@ async function generate(options) {
 }
 
 async function verify(options) {
+  const currentTimeStep = Math.floor(
+    Date.now() / 1000 / (options.period ?? 30)
+  );
   const tolerance = Math.max(
     0,
     Math.ceil((options.epochTolerance ?? 0) / (options.period ?? 30))
@@ -70,7 +73,14 @@ async function verify(options) {
   for (let delta = -tolerance; delta <= tolerance; delta += 1) {
     const epoch = Date.now() + delta * (options.period ?? 30) * 1000;
     if (tokenAt(options.secret, epoch, options.period, options.digits) === options.token) {
-      return { valid: true, delta };
+      const timeStep = currentTimeStep + delta;
+      if (
+        options.afterTimeStep !== undefined &&
+        timeStep <= options.afterTimeStep
+      ) {
+        return { valid: false };
+      }
+      return { valid: true, delta, timeStep };
     }
   }
   return { valid: false };

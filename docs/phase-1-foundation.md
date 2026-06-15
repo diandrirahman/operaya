@@ -117,7 +117,7 @@ npm run build
 npm run db:generate
 ```
 
-Test unit saat ini mencakup penolakan permission yang kurang dan pencabutan
-session family saat refresh token lama digunakan ulang. Integration test
-PostgreSQL perlu dijalankan di environment CI yang menyediakan Docker/service
-database.
+Test unit mencakup guard permission, rotasi session, workflow, invitation,
+outbox, dan race condition penting. Integration/E2E PostgreSQL dapat dijalankan
+secara lokal melalui `npm run test:integration`; script memakai database Docker
+test terisolasi, menjalankan migration dari nol, lalu membersihkannya.

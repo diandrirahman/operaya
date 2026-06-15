@@ -18,7 +18,7 @@ Next.js web
   |
 NestJS REST API
   |--- PostgreSQL
-  |--- Redis / BullMQ
+  |--- Redis
   |--- S3 / MinIO
 ```
 
@@ -40,7 +40,7 @@ apps/
     src/features/        fitur mandiri beserta UI, hook, dan tipenya
     src/lib/             client API dan utilitas umum
 packages/
-  shared/                kontrak atau kode bersama antaraplikasi
+  contracts/             kontrak TypeScript bersama antaraplikasi
 ```
 
 Route di `apps/web/src/app` dijaga tipis. Logika autentikasi berada di
@@ -56,7 +56,7 @@ domain agar penambahan fitur tidak menumpuk di controller atau service global.
 - Workflow: definition, step, approval, delegation, SLA
 - Work Management: request, planning, task, progress, discussion
 - Documents: attachment, version, classification, retention
-- Notifications: SLA breach dan inbox notifikasi pengguna
+- Notifications: transactional outbox, SLA breach, dan inbox notifikasi pengguna
 - Reporting: dashboard, export, scheduled report
 - Integration: API key, webhook, HRIS, email, chat platform
 - Governance: audit, security event, data retention

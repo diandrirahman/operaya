@@ -109,8 +109,9 @@ npm run lint
 npm run build
 ```
 
-CI menjalankan install bersih, Prisma Client generation, Prisma validation,
-migration deploy, unit test, integration test, lint, dan build.
+CI menjalankan install bersih, dependency audit untuk temuan High/Critical,
+Prisma Client generation, Prisma validation, migration deploy, unit test,
+integration test, lint, dan build.
 
 ## Arsitektur
 
@@ -157,7 +158,9 @@ roadmap. Detail tersedia di [docs/roadmap.md](docs/roadmap.md).
   terbaru saja tidak cukup.
 
 Baseline keamanan dijelaskan di [docs/security.md](docs/security.md), sedangkan
-detail arsitektur ada di [docs/architecture.md](docs/architecture.md).
+detail arsitektur ada di [docs/architecture.md](docs/architecture.md). Urutan
+release, health check, rollback, dan accepted risk tersedia di
+[docs/release-deployment-checklist.md](docs/release-deployment-checklist.md).
 
 ## License
 

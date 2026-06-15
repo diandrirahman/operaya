@@ -336,8 +336,26 @@ export class AuthService {
       });
     }
 
-    await this.assertValidTotp(membership.user.mfaSecret, code);
+    const timeStep = await this.assertValidTotp(
+      membership.user.mfaSecret,
+      code,
+      membership.user.mfaLastUsedStep
+    );
     return this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.user.updateMany({
+        where: {
+          id: membership.userId,
+          mfaEnabled: true,
+          OR: [
+            { mfaLastUsedStep: null },
+            { mfaLastUsedStep: { lt: timeStep } }
+          ]
+        },
+        data: { mfaLastUsedStep: timeStep }
+      });
+      if (consumed.count !== 1) {
+        throw new UnauthorizedException("MFA code has already been used");
+      }
       const trustedDeviceToken = trustDevice
         ? await this.createTrustedDevice(
             membership.userId,
@@ -499,7 +517,11 @@ export class AuthService {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: user.id },
-        data: { mfaSecret: this.secretCrypto.encrypt(secret), mfaEnabled: false }
+        data: {
+          mfaSecret: this.secretCrypto.encrypt(secret),
+          mfaEnabled: false,
+          mfaLastUsedStep: null
+        }
       });
       await this.audit.record(
         {
@@ -990,13 +1012,21 @@ export class AuthService {
     return createHash("sha256").update(token).digest("hex");
   }
 
-  private async assertValidTotp(encryptedSecret: string, code: string) {
+  private async assertValidTotp(
+    encryptedSecret: string,
+    code: string,
+    afterTimeStep?: number | null
+  ) {
     const result = await verifyOtp({
       secret: this.secretCrypto.decrypt(encryptedSecret),
       token: code,
-      epochTolerance: 30
+      epochTolerance: 30,
+      afterTimeStep: afterTimeStep ?? undefined
     });
-    if (!result.valid) throw new UnauthorizedException("MFA code is invalid");
+    if (!result.valid || !("timeStep" in result)) {
+      throw new UnauthorizedException("MFA code is invalid");
+    }
+    return result.timeStep;
   }
 
   private generateRecoveryCodes() {

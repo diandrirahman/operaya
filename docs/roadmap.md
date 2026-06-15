@@ -28,7 +28,7 @@
 
 ## Fase 4 - Enterprise
 
-- MFA, SSO OIDC/SAML, SCIM
+- SSO OIDC/SAML dan SCIM
 - API key, webhook, dan integrasi HRIS
 - Retention policy, legal hold, dan tenant-specific database
 

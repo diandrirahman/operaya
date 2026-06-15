@@ -9,6 +9,7 @@
     "lint": "eslint \"src/**/*.ts\"",
     "test": "jest",
     "test:integration:jest": "jest --config test/jest-integration.json --runInBand",
+    "test:smoke:jest": "jest --config test/jest-smoke.json --runInBand",
     "prisma:generate": "dotenv -e ../../.env -- prisma generate",
     "prisma:migrate": "dotenv -e ../../.env -- prisma migrate dev",
     "prisma:seed": "dotenv -e ../../.env -- tsx prisma/seed.ts"

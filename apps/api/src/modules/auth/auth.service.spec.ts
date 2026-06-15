@@ -2,6 +2,7 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { MembershipStatus, TenantStatus } from "@prisma/client";
 import { argon2id, hash } from "argon2";
+import { verify as verifyOtp } from "otplib";
 import type { PrismaService } from "../../shared/prisma/prisma.service";
 import type { AuditService } from "../audit/audit.service";
 import type { OutboxService } from "../../shared/outbox/outbox.service";
@@ -18,7 +19,8 @@ describe("AuthService refresh rotation", () => {
   const prisma = {
     $transaction: jest.fn(),
     user: {
-      findUniqueOrThrow: jest.fn()
+      findUniqueOrThrow: jest.fn(),
+      updateMany: jest.fn()
     },
     membership: {
       findFirst: jest.fn()
@@ -252,5 +254,97 @@ describe("AuthService refresh rotation", () => {
       }),
       prisma
     );
+  });
+
+  it("rejects a TOTP code that was consumed concurrently", async () => {
+    jwt.verifyAsync.mockResolvedValue({
+      sub: "user-1",
+      membershipId: "membership-1",
+      tenantId: "tenant-1",
+      type: "mfa"
+    });
+    prisma.membership.findFirst.mockResolvedValue({
+      id: "membership-1",
+      userId: "user-1",
+      tenantId: "tenant-1",
+      user: {
+        id: "user-1",
+        email: "owner@example.test",
+        fullName: "Owner",
+        mfaEnabled: true,
+        mfaSecret: "encrypted-secret",
+        mfaLastUsedStep: 100
+      },
+      tenant: { id: "tenant-1", slug: "tenant", name: "Tenant" }
+    });
+    jest.mocked(verifyOtp).mockResolvedValue({
+      valid: true,
+      delta: 0,
+      timeStep: 101
+    });
+    prisma.user.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.verifyMfa("challenge-token", "123456", {})
+    ).rejects.toThrow("MFA code has already been used");
+    expect(prisma.session.create).not.toHaveBeenCalled();
+  });
+
+  it("accepts a TOTP code from a later time step", async () => {
+    jwt.verifyAsync.mockResolvedValue({
+      sub: "user-1",
+      membershipId: "membership-1",
+      tenantId: "tenant-1",
+      type: "mfa"
+    });
+    jwt.signAsync
+      .mockResolvedValueOnce("refresh-token")
+      .mockResolvedValueOnce("access-token");
+    prisma.membership.findFirst.mockResolvedValue({
+      id: "membership-1",
+      userId: "user-1",
+      tenantId: "tenant-1",
+      user: {
+        id: "user-1",
+        email: "owner@example.test",
+        fullName: "Owner",
+        mfaEnabled: true,
+        mfaSecret: "encrypted-secret",
+        mfaLastUsedStep: 100
+      },
+      tenant: { id: "tenant-1", slug: "tenant", name: "Tenant" }
+    });
+    jest.mocked(verifyOtp).mockResolvedValue({
+      valid: true,
+      delta: 0,
+      timeStep: 101
+    });
+    prisma.user.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await service.verifyMfa(
+      "challenge-token",
+      "654321",
+      {}
+    );
+
+    expect(result).toMatchObject({
+      accessToken: "access-token",
+      mfaVerified: true
+    });
+    expect(verifyOtp).toHaveBeenCalledWith(
+      expect.objectContaining({ afterTimeStep: 100 })
+    );
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "user-1",
+        mfaEnabled: true,
+        OR: [
+          { mfaLastUsedStep: null },
+          { mfaLastUsedStep: { lt: 101 } }
+        ]
+      },
+      data: { mfaLastUsedStep: 101 }
+    });
+    expect(prisma.session.create).toHaveBeenCalledTimes(1);
   });
 });

@@ -3,7 +3,8 @@
 - Password menggunakan Argon2id.
 - Access token berumur pendek; refresh token dirotasi dan disimpan hashed.
 - Cookie web memakai `HttpOnly`, `Secure`, dan `SameSite=Lax/Strict`.
-- MFA wajib tersedia untuk admin dan approver.
+- MFA wajib aktif sebelum aksi admin, manager, executor, approver, workflow,
+  atau audit yang berprivilege dapat dijalankan.
 - Semua query bisnis dibatasi `tenantId`.
 - Permission diverifikasi pada setiap endpoint.
 - Login, reset password, dan endpoint sensitif memakai rate limit.
@@ -32,7 +33,8 @@
 - Reset password menggunakan random token 256-bit, hanya menyimpan SHA-256 hash,
   berlaku 30 menit, satu kali pakai, dan mencabut seluruh session pengguna.
 - MFA memakai TOTP standar authenticator. Secret disimpan terenkripsi AES-256-GCM
-  dan login tidak membuat session sebelum challenge MFA berhasil.
+  dan login tidak membuat session sebelum challenge MFA berhasil. Timestep TOTP
+  dikonsumsi secara atomik agar kode yang sama tidak dapat membuat dua session.
 - Perangkat dapat dipercaya selama 30 hari melalui token acak pada cookie
   `HttpOnly`. Token disimpan hashed dan dicabut saat reset password, pemakaian
   recovery code, atau atas permintaan pengguna. Jika checkbox trust dipilih

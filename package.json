@@ -15,8 +15,10 @@
     "test": "npm run test --workspaces --if-present",
     "test:integration": "node scripts/run-integration-tests.mjs",
     "test:integration:ci": "node scripts/run-integration-tests.mjs --ci",
+    "test:smoke:infrastructure": "node scripts/run-infrastructure-smoke.mjs",
     "format": "prettier --write .",
     "db:generate": "npm run prisma:generate --workspace @operaya/api",
+    "db:verify:development": "node scripts/verify-development-database.mjs",
     "db:migrate": "npm run prisma:migrate --workspace @operaya/api",
     "db:seed": "npm run prisma:seed --workspace @operaya/api"
   },

@@ -61,9 +61,10 @@ export class NotificationsService {
 
   @Cron(CronExpression.EVERY_MINUTE)
   async createOverdueNotifications() {
+    const now = new Date();
     const overdue = await this.prisma.workItem.findMany({
       where: {
-        slaDueAt: { lt: new Date() },
+        slaDueAt: { lt: now },
         breachNotifiedAt: null,
         status: {
           in: ["SUBMITTED", "IN_REVIEW", "APPROVED", "IN_PROGRESS"]
@@ -75,15 +76,25 @@ export class NotificationsService {
         number: true,
         title: true,
         assignedToId: true,
-        createdById: true
+        createdById: true,
+        updatedAt: true
       },
       take: 100
     });
     for (const item of overdue) {
       await this.prisma.$transaction(async (tx) => {
         const claimed = await tx.workItem.updateMany({
-          where: { id: item.id, breachNotifiedAt: null },
-          data: { breachNotifiedAt: new Date() }
+          where: {
+            id: item.id,
+            tenantId: item.tenantId,
+            updatedAt: item.updatedAt,
+            slaDueAt: { lt: now },
+            breachNotifiedAt: null,
+            status: {
+              in: ["SUBMITTED", "IN_REVIEW", "APPROVED", "IN_PROGRESS"]
+            }
+          },
+          data: { breachNotifiedAt: now }
         });
         if (claimed.count !== 1) return;
         await this.outbox.enqueue(

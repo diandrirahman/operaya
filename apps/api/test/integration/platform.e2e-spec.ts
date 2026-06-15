@@ -106,11 +106,14 @@ describe("Operaya PostgreSQL integration and E2E", () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let owner: Session;
+  let ownerMfaSecret: string;
   let tenantB: Session;
   let requester: Member;
+  let manager: Member;
   let executor: Member;
   let approver: Member;
   let requesterRoleId: string;
+  let managerRoleId: string;
   let executorRoleId: string;
   let approverRoleId: string;
 
@@ -157,6 +160,7 @@ describe("Operaya PostgreSQL integration and E2E", () => {
       .post("/api/auth/mfa/setup")
       .set(bearer(initialToken))
       .expect(201);
+    if (slug === "alpha") ownerMfaSecret = setup.body.secret as string;
     const code = await generate({ secret: setup.body.secret as string });
     await request(app.getHttpServer())
       .post("/api/auth/mfa/confirm")
@@ -170,14 +174,17 @@ describe("Operaya PostgreSQL integration and E2E", () => {
       .expect(200);
     expect(login.body.mfaRequired).toBe(true);
 
-    const verify = await request(app.getHttpServer())
-      .post("/api/auth/mfa/verify")
-      .send({
-        challengeToken: login.body.challengeToken,
-        code: await generate({ secret: setup.body.secret as string }),
-        trustDevice: true
-      })
-      .expect(200);
+    const mfaPayload = {
+      challengeToken: login.body.challengeToken,
+      code: await generate({ secret: setup.body.secret as string }),
+      trustDevice: true
+    };
+    const [firstVerify, secondVerify] = await Promise.all([
+      request(app.getHttpServer()).post("/api/auth/mfa/verify").send(mfaPayload),
+      request(app.getHttpServer()).post("/api/auth/mfa/verify").send(mfaPayload)
+    ]);
+    expect([firstVerify.status, secondVerify.status].sort()).toEqual([200, 401]);
+    const verify = firstVerify.status === 200 ? firstVerify : secondVerify;
 
     return {
       accessToken: verify.body.accessToken,
@@ -371,6 +378,26 @@ describe("Operaya PostgreSQL integration and E2E", () => {
   });
 
   it("covers login, refresh rotation, concurrent reuse detection, trusted device, and logout", async () => {
+    const secondsUntilNextStep =
+      31 - (Math.floor(Date.now() / 1000) % 30);
+    await new Promise((resolve) =>
+      setTimeout(resolve, secondsUntilNextStep * 1000)
+    );
+    const nextPeriodLogin = await request(app.getHttpServer())
+      .post("/api/auth/login")
+      .send({ tenantSlug: "alpha", email: "owner@alpha.test", password })
+      .expect(200);
+    expect(nextPeriodLogin.body.mfaRequired).toBe(true);
+    const nextPeriodVerify = await request(app.getHttpServer())
+      .post("/api/auth/mfa/verify")
+      .send({
+        challengeToken: nextPeriodLogin.body.challengeToken,
+        code: await generate({ secret: ownerMfaSecret })
+      })
+      .expect(200);
+    owner.accessToken = nextPeriodVerify.body.accessToken;
+    owner.refreshCookie = cookieNamed(nextPeriodVerify, "operaya_refresh");
+
     const trustedLogin = await request(app.getHttpServer())
       .post("/api/auth/login")
       .set("Cookie", owner.trustedCookie!)
@@ -443,8 +470,11 @@ describe("Operaya PostgreSQL integration and E2E", () => {
   it("covers invitation create, resend, revoke, expire, accept, and reuse", async () => {
     requesterRoleId = await createRole("requester", [
       "work.read",
-      "work.create",
-      "work.execute"
+      "work.create"
+    ]);
+    managerRoleId = await createRole("manager", [
+      "work.read",
+      "work.manage"
     ]);
     executorRoleId = await createRole("executor", [
       "work.read",
@@ -529,6 +559,11 @@ describe("Operaya PostgreSQL integration and E2E", () => {
       requesterRoleId,
       true
     );
+    manager = await inviteAndAccept(
+      "manager@alpha.test",
+      managerRoleId,
+      true
+    );
     executor = await inviteAndAccept(
       "executor@alpha.test",
       executorRoleId,
@@ -577,17 +612,17 @@ describe("Operaya PostgreSQL integration and E2E", () => {
       .expect(201);
     await request(app.getHttpServer())
       .post(`/api/work-items/${created.body.id}/assign`)
-      .set(bearer(owner.accessToken))
+      .set(bearer(manager.session.accessToken))
       .send({ membershipId: requester.membershipId })
       .expect(400);
     await request(app.getHttpServer())
       .post(`/api/work-items/${created.body.id}/assign`)
-      .set(bearer(owner.accessToken))
+      .set(bearer(manager.session.accessToken))
       .send({ membershipId: approver.membershipId })
       .expect(400);
     await request(app.getHttpServer())
       .post(`/api/work-items/${created.body.id}/assign`)
-      .set(bearer(owner.accessToken))
+      .set(bearer(manager.session.accessToken))
       .send({ membershipId: executor.membershipId })
       .expect(201);
 
@@ -639,7 +674,7 @@ describe("Operaya PostgreSQL integration and E2E", () => {
     const submitted = await createSubmittedRequest("Needs revision");
     await request(app.getHttpServer())
       .post(`/api/work-items/${submitted.id}/assign`)
-      .set(bearer(owner.accessToken))
+      .set(bearer(manager.session.accessToken))
       .send({ membershipId: executor.membershipId })
       .expect(201);
     await request(app.getHttpServer())
@@ -748,7 +783,7 @@ describe("Operaya PostgreSQL integration and E2E", () => {
     const submitted = await createSubmittedRequest("Concurrent approval");
     await request(app.getHttpServer())
       .post(`/api/work-items/${submitted.id}/assign`)
-      .set(bearer(owner.accessToken))
+      .set(bearer(manager.session.accessToken))
       .send({ membershipId: executor.membershipId })
       .expect(201);
 

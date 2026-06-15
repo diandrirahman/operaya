@@ -85,6 +85,7 @@ model User {
   isActive            Boolean              @default(true)
   mfaEnabled          Boolean              @default(false)
   mfaSecret           String?
+  mfaLastUsedStep     Int?
   memberships         Membership[]
   sessions            Session[]
   trustedDevices      TrustedDevice[]
